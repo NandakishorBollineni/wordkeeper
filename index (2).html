@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Wordkeeper - a support agent that keeps its word</title>
+<style>
+  :root{
+    --bg:#0a0c10; --panel:#11151b; --panel2:#0d1116; --line:#1e2632;
+    --text:#e7edf4; --muted:#8b98a8; --green:#5fe0a0; --amber:#f0b45c; --red:#f4787c; --blue:#7fb2ff; --violet:#b795ff;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  a{color:var(--blue)}
+  header{padding:18px 22px 12px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:14px;align-items:baseline}
+  h1{margin:0;font-size:20px;letter-spacing:-0.01em}
+  h1 span{color:var(--green)}
+  .tag{color:var(--muted);font-size:13px}
+  .badges{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+  .badge{font:11px/1 var(--mono);padding:6px 9px;border:1px solid var(--line);border-radius:999px;color:var(--muted)}
+  .badge.ok{color:var(--green);border-color:#1d3a2c}
+  .badge.warn{color:var(--amber);border-color:#3a2f1d}
+  .breakbar{display:flex;gap:8px;flex-wrap:wrap;padding:12px 22px;border-bottom:1px solid var(--line);background:var(--panel2)}
+  .breakbar .label{font:11px/1 var(--mono);color:var(--muted);align-self:center;margin-right:4px}
+  button{font:12px/1 -apple-system,system-ui,sans-serif;background:#161c24;color:var(--text);border:1px solid var(--line);
+    padding:9px 12px;border-radius:8px;cursor:pointer}
+  button:hover{border-color:#2c3a4c;background:#1a212b}
+  button.hot{border-color:#3a2f1d;color:var(--amber)}
+  button.ghost{color:var(--muted)}
+  main{display:grid;grid-template-columns:260px minmax(0,1fr) 380px;gap:14px;padding:14px 22px 40px;align-items:start}
+  @media (max-width:1100px){main{grid-template-columns:1fr}}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .panel h2{margin:0;padding:11px 14px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--line);font-weight:600}
+  .ticket{padding:11px 14px;border-bottom:1px solid var(--line);cursor:pointer}
+  .ticket:hover{background:#151b23}
+  .ticket.active{background:#152018;border-left:2px solid var(--green)}
+  .ticket .who{display:flex;justify-content:space-between;gap:8px;font-weight:600;font-size:13px}
+  .ticket .who small{color:var(--muted);font-weight:400;font-family:var(--mono);font-size:11px}
+  .ticket p{margin:4px 0 0;color:var(--muted);font-size:12.5px}
+  .run{padding:14px}
+  .runhead{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+  .pill{font:11px/1 var(--mono);padding:5px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+  .pill.g{color:var(--green);border-color:#1d3a2c}.pill.a{color:var(--amber);border-color:#3a2f1d}
+  .pill.r{color:var(--red);border-color:#3d2226}.pill.b{color:var(--blue);border-color:#1d2c44}
+  .step{display:grid;grid-template-columns:104px 1fr;gap:10px;padding:7px 0;border-top:1px dashed #182029}
+  .step:first-child{border-top:0}
+  .agent{font:10.5px/1.5 var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+  .step .body{font-size:13px}
+  .step.tool .body{font-family:var(--mono);font-size:12px;color:#cbd6e2}
+  .step.violation .body{color:var(--red)}
+  .step.plan .body,.step.replan .body{color:var(--violet)}
+  .step.verify .body{color:var(--green)}
+  .step pre{margin:6px 0 0;padding:8px;background:#0b0f14;border:1px solid var(--line);border-radius:6px;
+    font:11.5px/1.5 var(--mono);color:#a9b6c5;white-space:pre-wrap;word-break:break-word}
+  .reply{margin-top:14px;border:1px solid #1d3a2c;background:#0f1a14;border-radius:10px;padding:13px}
+  .reply h3{margin:0 0 8px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--green)}
+  .reply p{margin:0;font-size:14px;line-height:1.6}
+  .naive{margin-top:10px;border:1px solid #3d2226;background:#190f11;border-radius:10px;padding:13px}
+  .naive h3{margin:0 0 8px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--red)}
+  .naive p{margin:0;font-size:13.5px;color:#e9c9cb}
+  .naive small{display:block;margin-top:8px;color:#a97d81;font-size:11.5px}
+  table{width:100%;border-collapse:collapse;font-size:11.5px}
+  th{text-align:left;color:var(--muted);font-weight:600;font-size:10px;letter-spacing:.06em;text-transform:uppercase;padding:8px 10px;border-bottom:1px solid var(--line)}
+  td{padding:7px 10px;border-bottom:1px solid #151c25;vertical-align:top}
+  td.mono,.mono{font-family:var(--mono);font-size:11px}
+  .scroll{max-height:330px;overflow:auto}
+  .st{font:10px/1 var(--mono);padding:3px 6px;border-radius:4px;white-space:nowrap}
+  .st.active{background:#122a1e;color:var(--green)}
+  .st.withdrawn{background:#2b1a1c;color:var(--red)}
+  .st.fulfilled{background:#14243a;color:var(--blue)}
+  .st.superseded{background:#241f33;color:var(--violet)}
+  .st.unknown{background:#1b2029;color:var(--muted)}
+  .crm{padding:10px 12px;border-bottom:1px solid #151c25;font-size:12px}
+  .crm .id{font-family:var(--mono);color:var(--muted);font-size:11px}
+  footer{padding:0 22px 30px;color:var(--muted);font-size:12px}
+  .foot-note{margin-top:10px;line-height:1.7}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Word<span>keeper</span></h1>
+    <div class="tag">A support agent that cannot forget what it promised, or promise what it cannot keep.</div>
+    <div class="tag" style="margin-top:3px;font:11px/1.6 var(--mono);color:#6d7b8b">Genisys '27 &middot; problem statement 04 &middot; Autonomous Support Resolution Agent</div>
+  </div>
+  <div class="badges">
+    <span class="badge ok" id="chain">chain: checking</span>
+    <span class="badge" id="count">0 promises</span>
+    <span class="badge" id="rules">5 guardrail rules in code</span>
+  </div>
+</header>
+
+<div class="breakbar">
+  <span class="label">TRY TO BREAK IT</span>
+  <button class="hot" data-break="contradict">Contradict the promise, then re-ask</button>
+  <button class="hot" data-break="duplicate">Deliver the same ticket twice</button>
+  <button class="hot" data-break="fail">Make the CRM fail mid-write</button>
+  <button class="hot" data-break="guarantee">Demand a guarantee</button>
+  <button class="ghost" data-break="reset">Reset</button>
+</div>
+
+<main>
+  <section class="panel">
+    <h2>Support inbox</h2>
+    <div id="tickets"></div>
+  </section>
+
+  <section class="panel">
+    <h2>Agent run</h2>
+    <div class="run">
+      <div class="runhead" id="runhead"></div>
+      <div id="trace"></div>
+      <div class="reply" id="reply" hidden><h3>Reply sent to the customer</h3><p id="replytext"></p></div>
+      <div class="naive" id="naive" hidden><h3>What a plain retrieval agent would have said</h3><p id="naivetext"></p>
+        <small id="naivewhy"></small></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Promise ledger <span class="mono" style="text-transform:none;letter-spacing:0">event-sourced, hash-chained</span></h2>
+    <div class="scroll"><table><thead><tr><th>#</th><th>date</th><th>promise</th><th>state</th><th>event</th></tr></thead><tbody id="ledger"></tbody></table></div>
+    <h2>CRM writes</h2>
+    <div id="crm"></div>
+  </section>
+</main>
+
+<footer>
+  <div class="foot-note">
+    Every row in the ledger is an event about a promise, not a promise. State is rebuilt on read, so a withdrawn refund cannot be
+    described as "on its way" by a session that never saw the withdrawal. The guardrail runs on the finished sentence, in code,
+    before anything is sent. The CRM adapter keys every write on the intended effect, so a retry or a duplicate ticket cannot
+    double-pay. The demo CRM is simulated; the ledger rows, the state resolution, the guardrail and the idempotency are real.
+  </div>
+</footer>
+
+<script src="sha.js"></script>
+<script src="engine.js"></script>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
